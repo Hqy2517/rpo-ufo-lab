@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RPO 23 · 128M 站姿校正</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f3;color:#192830;font:14px "Microsoft Yahei",sans-serif;overflow:hidden}header,.bar,.row{display:flex;align-items:center;gap:12px}
+header{position:absolute;top:0;width:100%;padding:20px 3vw;justify-content:space-between;background:linear-gradient(#f7f9fa,transparent)}
+strong{font-size:20px;letter-spacing:-.5px}small,.hint{font-size:12px;color:#596b78}button,select{font:inherit;border:1px solid #cad4d9;color:inherit;background:#fff;border-radius:9px;padding:9px 13px;cursor:pointer}
+button:hover,select:hover{border-color:#057869}#play{background:#12675f;color:white;border:0;min-width:68px}
+#view{display:block;touch-action:none;cursor:grab;width:100%;height:100vh}#view:active{cursor:grabbing}
+#stats{position:absolute;left:3vw;top:18%;pointer-events:none}#stats div{margin:18px 0}#stats b{display:block;font:600 22px Consolas,monospace;margin-top:4px}
+#stage{font-size:18px;font-weight:bold;color:#05786f}#label{margin:8px 0;color:#576c76}
+footer{position:absolute;bottom:3vh;left:5%;width:90%;padding:15px 22px;background:#ffffffef;box-shadow:0 8px 35px #102a3920;border:1px solid white;border-radius:16px}
+#time{font:14px Consolas,monospace;white-space:nowrap}input{min-width:40px;flex:1;accent-color:#117e70}#chart{display:block;width:100%;height:40px;cursor:pointer}
+#reset{margin-left:auto}.hint{display:flex;justify-content:space-between;gap:12px;margin-bottom:4px}
+@media(max-width:780px){header{flex-wrap:wrap;gap:8px}header .row{gap:5px;flex-wrap:wrap}strong{font-size:17px}#stats{top:21%}#stats b{font-size:16px}#stats div{margin:9px 0}.hint span:last-child,#reset{display:none}footer{padding:10px;left:2%;width:96%}button,select{padding:6px;font-size:12px}.bar{gap:5px}#time{font-size:11px}}
+</style>
+<canvas id="view"></canvas>
+<header><div><strong>RPO 23　站姿校正</strong><br><small>128,683,264 步　·　50 Hz　·　MuJoCo 仿真</small></div>
+<div class="row"><select id="sceneChoice" aria-label="场景"><option>原地站姿</option><option>直行后站姿</option><option>行走中受推 · 三状态</option><option>站立时受推 · 三状态</option><option>地面起身 · 三状态</option><option>连续步态 · 三状态</option><option>训练终点 · 原始策略</option></select>
+<select id="variant" aria-label="版本"><option>校正后</option><option>校正前</option></select><select id="dir" aria-label="方向"><option>向前</option><option>向后</option><option>向左</option><option>向右</option></select>
+<select id="yaw" aria-label="初始朝向"><option>−5°</option><option selected>0°</option><option>+5°</option></select><select id="trial" aria-label="重复试验"><option>第 1 组</option><option>第 2 组</option><option>第 3 组</option><option>第 4 组</option></select><button id="front">正视</button><button id="topView">俯视</button></div></header>
+<div id="stats"><span id="stage"></span><p id="label"></p>
+<div><small>基座高度 / m</small><b id="heightVal"></b></div><div><small>倾角 / °</small><b id="angle"></b></div><div><small>横滚 / °</small><b id="roll"></b></div><div><small>骨盆偏移 / mm　左为正</small><b id="cross"></b></div><div><small>双肩高差 / mm　左高为正</small><b id="shoulder"></b></div></div>
+<footer><div class="hint"><span>基座高度　<span style="color:#bd581d">虚线为双踝中线 · 橙色区间为恢复阶段</span></span><span>拖动旋转　滚轮缩放　空格播放 / 暂停</span></div><canvas id="chart"></canvas>
+<div class="bar"><button id="play">暂停</button><button id="again" title="从头播放">重播</button><input id="scrub" aria-label="进度" type="range" min="0" max="1099" step="1" value="0"><span id="time"></span>
+<select id="speed" aria-label="速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+<button id="reset">复位视角</button></div></footer>
+<script>/*ENGINE*/</script>
+<script>
+const $=id=>document.getElementById(id);
+const shapes=/*MESHES*/, clips=/*CLIPS*/;
+const decode=(s,T=Float32Array)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(36,1,.015,60);
+camera.up.set(0,0,1);
+const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+scene.background=new THREE.Color(0xeef3f6);
+scene.fog=new THREE.Fog(0xeef3f6,3.6,10);
+const hemi=new THREE.HemisphereLight(0xf8fcff,0xb5c1ce,2.1);
+hemi.position.set(0,0,5);scene.add(hemi);
+function light(x,y,z,power,color){
+ const l=new THREE.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l);
+}
+light(3,-4,6,2.3,0xfff8ea);light(-3,3,2,1.8,0xb9dffe);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshBasicMaterial({color:0xe2e9ed}));
+floor.position.z=-.006;scene.add(floor);
+const grid=new THREE.GridHelper(40,160,0x9aafb9,0xc4d0d6);
+grid.rotation.x=Math.PI/2;grid.position.z=-.004;scene.add(grid);
+const palette=[0x243747,0xc4d0d6,0x178c81,0x53697a];
+const mats=palette.map(color=>new THREE.MeshStandardMaterial({color,metalness:.32,roughness:.48}));
+const parts=shapes.map(([v,f],i)=>{
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(decode(v),3));
+ geo.setIndex(new THREE.BufferAttribute(decode(f,Uint16Array),1));
+ geo.computeVertexNormals();
+ const mat=[0,0,3,1,1,0,2,0,3,1,1,0,2,1,2,0,1,3,0,2,0,1,3,0][i];
+ const mesh=new THREE.Mesh(geo,mats[mat]);scene.add(mesh);return mesh;
+});
+const tex=document.createElement('canvas');tex.width=tex.height=128;
+const ctx=tex.getContext('2d'),gradient=ctx.createRadialGradient(64,64,0,64,64,64);
+gradient.addColorStop(0,'#12283899');gradient.addColorStop(1,'#12283800');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+const map=new THREE.CanvasTexture(tex);
+const shadows=parts.map(()=>{
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+ scene.add(m);return m;
+});
+let heading,elev,dist;
+function resetView(){heading=0;elev=.055;dist=3.24}
+resetView();
+let frames,metrics,modes,frame=0,playing=true,clip=0,drag=null;
+function choose(){
+ const group=$('sceneChoice').selectedIndex;
+ $('dir').hidden=group<2||group>=5; $('yaw').hidden=group>=5;
+ $('trial').hidden=group>=2;
+ const sameTest=group<2 && clip>=36 && clip<84;
+ $('variant').hidden=group>=2;
+ $('yaw').hidden=group===0||group>=5;
+ $('trial').hidden=group!==1;
+ $('dir').hidden=group<2||group>=5;
+ if(group===0)clip=$('variant').selectedIndex?60:72;
+ else if(group===1)clip=($('variant').selectedIndex?36:48)+$('trial').selectedIndex*3+$('yaw').selectedIndex;
+ else clip=group>=5?group+79:[24,12,0][group-2]+$('dir').selectedIndex*3+$('yaw').selectedIndex;
+ frames=decode(clips[clip][0]);metrics=decode(clips[clip][1]);modes=decode(clips[clip][2],Uint8Array);
+ if(!sameTest){frame=0;playing=true;}
+ $('label').textContent=clip===85?'128M · 原始行走指令':group<2?($('variant').selectedIndex?'原组合 · 有限幅':'校正 · 无附加限幅'):clip>=12&&clip<36?'2.00 s 施加速度扰动':'128M · 组合控制';
+}
+for(const id of ['sceneChoice','dir','yaw','trial','variant']) $(id).onchange=choose;
+choose();
+const view=$('view');
+$('front').onclick=resetView;
+$('topView').onclick=()=>{heading=0;elev=1.48;dist=3.65};
+const guide=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,1.42)]),new THREE.LineDashedMaterial({color:0xd47222,depthTest:false,dashSize:.024,gapSize:.014,transparent:true,opacity:.82}));
+guide.computeLineDistances();guide.renderOrder=10;scene.add(guide);
+view.onpointerdown=e=>{drag=[e.clientX,e.clientY];view.setPointerCapture(e.pointerId)};
+view.onpointermove=e=>{if(drag){heading-=(e.clientX-drag[0])*.009;elev=Math.max(.04,Math.min(1.48,elev+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY]}};
+view.onpointerup=view.onpointercancel=()=>drag=null;
+view.onwheel=e=>{e.preventDefault();dist=Math.max(.9,Math.min(7,dist*Math.exp(e.deltaY*.001)))};
+$('play').onclick=()=>playing=!playing;
+$('again').onclick=()=>{playing=true;frame=0};
+$('reset').onclick=resetView;
+$('scrub').oninput=e=>{playing=false;frame=+e.target.value};
+window.onkeydown=e=>{if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();playing=!playing}};
+const chart=$('chart'),pen=chart.getContext('2d');
+chart.onclick=e=>{playing=false;frame=Math.min(1099,1099*e.offsetX/chart.clientWidth)};
+function resize(){
+ renderer.setSize(innerWidth,innerHeight,false);
+ camera.aspect=innerWidth/innerHeight;
+ camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.06,innerWidth,innerHeight);
+ camera.updateProjectionMatrix();
+ chart.width=chart.clientWidth*2;chart.height=80;
+}
+window.onresize=resize;resize();
+function plot(){
+ const w=chart.width,step=w/1100;
+ pen.clearRect(0,0,w,80);pen.fillStyle='#ffead6';
+ for(let j=0;j<1100;j++)if(modes[j]===2)pen.fillRect(j*step,0,step+1,80);
+ pen.beginPath();pen.strokeStyle='#128476';pen.lineWidth=3;
+ for(let j=0;j<1100;j++)pen.lineTo(j*step,77-82*metrics[3*j]);pen.stroke();
+ pen.fillStyle='#1b3440';pen.fillRect(frame*step,0,3,80);
+}
+let lastTime=performance.now();
+const q=new THREE.Quaternion(),pos=new THREE.Vector3();
+function tick(now){
+ if(playing){
+  frame+=Math.max(0,Math.min(.1,(now-lastTime)/1000))*50*+$('speed').value;
+  if(frame>=1100) frame=0;
+ }
+ lastTime=now;
+ const k=Math.floor(frame),next=Math.min(k+1,1099),alpha=frame-k;
+ parts.forEach((m,i)=>{
+  const a=(k*24+i)*7,b=(next*24+i)*7;
+  m.position.fromArray(frames,a).lerp(pos.fromArray(frames,b),alpha);
+  m.quaternion.fromArray(frames,a+3).slerp(q.fromArray(frames,b+3),alpha);
+  const s=shadows[i],z=m.position.z;
+  s.position.set(m.position.x,m.position.y,-.002);s.scale.setScalar(.36+z*.6);
+  s.material.opacity=.36/(1+z*4);
+ });
+ const root=parts[0].position,aim=new THREE.Vector3(root.x,root.y,.26+root.z*.40);
+ const mid=parts[6].position.clone().lerp(parts[12].position,.5);
+ guide.position.set(mid.x,mid.y,0);guide.visible=clip>=36&&clip<84;
+ if(guide.visible) {aim.x=mid.x;aim.y=mid.y;}
+ const r=dist*Math.cos(elev)*Math.max(1,.74/camera.aspect);
+ camera.position.set(aim.x+r*Math.cos(heading),aim.y+r*Math.sin(heading),aim.z+dist*Math.sin(elev));
+ camera.lookAt(aim);
+ renderer.render(scene,camera);
+ $('stage').textContent=clip===85?(k>=50&&k<220?'前进指令':'站立指令'):['平衡站立','步态控制','倒地恢复'][modes[k]];
+ $('stage').style.color=modes[k]===2?'#b95117':'#076c63';
+ $('heightVal').textContent=metrics[k*3].toFixed(3);
+ $('angle').textContent=(Math.acos(Math.max(-1,Math.min(1,metrics[k*3+1])))*180/Math.PI).toFixed(1);
+ const {x,y,z,w}=parts[0].quaternion;
+ const initial=Math.atan2(2*(w*z+x*y),1-2*(y*y+z*z));
+ $('shoulder').textContent=((parts[14].position.z-parts[19].position.z)*1000).toFixed(1);
+ $('roll').textContent=(Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y))*180/Math.PI).toFixed(2);
+ $('cross').textContent=(((root.y-mid.y)*Math.cos(initial)-(root.x-mid.x)*Math.sin(initial))*1000).toFixed(1);
+ $('play').textContent=playing?'暂停':'播放';$('scrub').value=k;
+ $('time').textContent=(k/50).toFixed(2)+' / 22 s';
+ plot();requestAnimationFrame(tick);
+}
+tick(performance.now());
+</script></html>

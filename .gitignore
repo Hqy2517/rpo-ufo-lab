@@ -1,0 +1,49 @@
+# Python/runtime artifacts
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Local experiment outputs
+_wandb/
+wandb/
+_smoke_runs/
+runs/
+cache/
+checkpoint/
+tea_debug.log
+*.log
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+# Generated inference media
+model/
+
+# Downloaded or converted motion datasets are distributed separately.
+ufo/data/*.pkl
+
+*.pkl
+*.pth
+*.pt
+*.safetensors
+*.onnx
+*.db3
+*.mcap
+*.env
+.env*
+*.pem
+*.key
+.venv*/
+.tmp/
+backups/
+experiments/hybrid/*.npz
+experiments/hybrid/*.html
+experiments/hybrid/*.js
+
+.release/

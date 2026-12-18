@@ -1,0 +1,106 @@
+[
+  {
+    "phase": "stand",
+    "task": "move-ego-0-0",
+    "seconds": 1.0,
+    "delta_xyz_m": [
+      -0.005,
+      0.035,
+      -0.011
+    ],
+    "min_height_m": 0.739,
+    "min_upright": 0.989,
+    "ended": false
+  },
+  {
+    "phase": "forward",
+    "task": "move-ego-0-0.3",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      0.652,
+      -0.03,
+      -0.011
+    ],
+    "min_height_m": 0.702,
+    "min_upright": 0.987,
+    "ended": false
+  },
+  {
+    "phase": "left",
+    "task": "move-ego-90-0.3",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      0.28,
+      0.775,
+      0.009
+    ],
+    "min_height_m": 0.723,
+    "min_upright": 0.995,
+    "ended": false
+  },
+  {
+    "phase": "backward",
+    "task": "move-ego-180-0.3",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      -0.76,
+      0.263,
+      0.001
+    ],
+    "min_height_m": 0.723,
+    "min_upright": 0.994,
+    "ended": false
+  },
+  {
+    "phase": "right",
+    "task": "move-ego--90-0.3",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      -0.219,
+      -0.168,
+      -0.002
+    ],
+    "min_height_m": 0.721,
+    "min_upright": 0.998,
+    "ended": false
+  },
+  {
+    "phase": "turn_left",
+    "task": "rotate-z-5-0.5",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      0.36,
+      -0.191,
+      -0.013
+    ],
+    "min_height_m": 0.69,
+    "min_upright": 0.967,
+    "ended": false
+  },
+  {
+    "phase": "turn_right",
+    "task": "rotate-z--5-0.5",
+    "seconds": 2.0,
+    "delta_xyz_m": [
+      1.746,
+      0.052,
+      0.044
+    ],
+    "min_height_m": 0.636,
+    "min_upright": 0.867,
+    "ended": false
+  },
+  {
+    "phase": "stop",
+    "task": "move-ego-0-0",
+    "seconds": 1.0,
+    "delta_xyz_m": [
+      0.152,
+      0.215,
+      -0.032
+    ],
+    "min_height_m": 0.725,
+    "min_upright": 0.976,
+    "ended": false
+  }
+]

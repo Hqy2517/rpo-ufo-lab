@@ -1,0 +1,53 @@
+[
+  {
+    "group": "ground",
+    "trials": 12,
+    "stable_final_half_second": 12
+  },
+  {
+    "group": "standing_push",
+    "trials": 12,
+    "stable_final_half_second": 11
+  },
+  {
+    "group": "walking_push",
+    "trials": 12,
+    "stable_final_half_second": 11
+  },
+  {
+    "group": "stop_before",
+    "trials": 12,
+    "stable_final_half_second": 11,
+    "start_s": 9.5,
+    "abs_roll_deg": 1.3801,
+    "abs_shoulder_mm": 5.7123,
+    "abs_pelvis_mm": 79.8158
+  },
+  {
+    "group": "stop_after",
+    "trials": 12,
+    "stable_final_half_second": 12,
+    "start_s": 9.5,
+    "abs_roll_deg": 0.2157,
+    "abs_shoulder_mm": 1.2325,
+    "abs_pelvis_mm": 3.0037
+  },
+  {
+    "group": "rest_before",
+    "trials": 12,
+    "stable_final_half_second": 4,
+    "start_s": 2.0,
+    "abs_roll_deg": 1.0908,
+    "abs_shoulder_mm": 4.6822,
+    "abs_pelvis_mm": 77.4137
+  },
+  {
+    "group": "rest_after",
+    "trials": 12,
+    "stable_final_half_second": 12,
+    "start_s": 2.0,
+    "abs_roll_deg": 0.0143,
+    "abs_shoulder_mm": 1.055,
+    "abs_pelvis_mm": 0.2474
+  }
+]
